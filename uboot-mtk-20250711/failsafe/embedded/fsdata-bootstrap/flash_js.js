@@ -447,10 +447,39 @@ function flashSelectTarget(val) {
     for (let optionIndex = 0; optionIndex < targetSelect.options.length; optionIndex++) {
         if (targetSelect.options[optionIndex].value === val) {
             targetSelect.selectedIndex = optionIndex;
+            flashFillTargetRange();
             return true;
         }
     }
     return false
+}
+
+function flashFillTargetRange() {
+    const targetSelect = document.getElementById("flash_target");
+    const startInput = document.getElementById("flash_start");
+    const endInput = document.getElementById("flash_end");
+    if (!targetSelect || !startInput || !endInput) return;
+
+    const selectedOption = targetSelect.options[targetSelect.selectedIndex];
+    if (!selectedOption || !selectedOption.value) {
+        startInput.value = "";
+        endInput.value = "";
+        flashUpdateRangeHint();
+        flashRenderHexViews();
+        return;
+    }
+
+    const rangeStart = selectedOption.dataset ? selectedOption.dataset.start : "";
+    const rangeEnd = selectedOption.dataset ? selectedOption.dataset.end : "";
+    if (rangeStart && rangeEnd) {
+        startInput.value = `0x${parseInt(rangeStart, 10).toString(16)}`;
+        endInput.value = `0x${parseInt(rangeEnd, 10).toString(16)}`;
+    } else {
+        startInput.value = "0x0";
+        endInput.value = "";
+    }
+    flashUpdateRangeHint();
+    flashRenderHexViews();
 }
 
 function flashGetDeviceNameByStorage(storage) {
@@ -552,6 +581,7 @@ function flashInit() {
 
     if (startInput) startInput.oninput = () => { flashUpdateRangeHint(); flashRenderHexViews(); };
     if (endInput) endInput.oninput = flashUpdateRangeHint;
+    if (targetSelect) targetSelect.onchange = flashFillTargetRange;
     flashUpdateRangeHint();
     flashRenderHexViews();
     flashUpdatePageControls();
@@ -614,6 +644,8 @@ function flashInit() {
                 rawOption.value = "mmc:raw";
                 rawOption.textContent = "[MMC] raw";
                 rawOption.dataset.kind = "mmc-raw";
+                rawOption.dataset.start = "0";
+                rawOption.dataset.end = backupInfo.mmc.size ? String(backupInfo.mmc.size) : "";
                 targetSelect.appendChild(rawOption);
                 if (backupInfo.mmc.parts && backupInfo.mmc.parts.length) {
                     backupInfo.mmc.parts.forEach(function (partition) {
@@ -622,6 +654,8 @@ function flashInit() {
                         partitionOption.value = "mmc:" + partition.name;
                         partitionOption.textContent = "[MMC] " + partition.name + (partition.size ? " (" + bytesToHuman(partition.size) + ")" : "");
                         partitionOption.dataset.kind = "mmc-part";
+                        partitionOption.dataset.start = "0";
+                        partitionOption.dataset.end = partition.size ? String(partition.size) : "";
                         targetSelect.appendChild(partitionOption);
                     });
                 }
@@ -644,6 +678,8 @@ function flashInit() {
                         fullDiskOption.dataset.mtdName = partition.name;
                         fullDiskOption.dataset.size = partition.size ? String(partition.size) : "";
                         fullDiskOption.dataset.kind = "mtd-full";
+                        fullDiskOption.dataset.start = "0";
+                        fullDiskOption.dataset.end = partition.size ? String(partition.size) : "";
                         targetSelect.appendChild(fullDiskOption);
                     });
                 }
@@ -655,12 +691,15 @@ function flashInit() {
                     partitionOption.value = "mtd:" + partition.name;
                     partitionOption.textContent = "[MTD] " + partition.name + (partition.size ? " (" + bytesToHuman(partition.size) + ")" : "");
                     partitionOption.dataset.kind = "mtd-part";
+                    partitionOption.dataset.start = "0";
+                    partitionOption.dataset.end = partition.size ? String(partition.size) : "";
                     targetSelect.appendChild(partitionOption);
                 });
             }
 
             if (targetSelect.options.length > 1) targetSelect.selectedIndex = 1;
             flashRefreshI18n();
+            flashFillTargetRange();
         }
     });
 }
