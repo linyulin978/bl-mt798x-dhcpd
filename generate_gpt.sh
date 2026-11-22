@@ -23,8 +23,7 @@
 #   SDMMC               Generate for SD/MMC boot: 0 | 1           (default: 0)
 #
 # Dependencies:
-#   python2.7           Required for GPT generation
-#   python3             Required for DRAW mode and SHOW JSON generation
+#   python3           Required for GPT generation, DRAW mode, and SHOW JSON generation.
 #
 # Options:
 #   --help, -h          Show this help message and exit
@@ -96,12 +95,12 @@ esac
 check_environment() {
 	step "Environment Check"
 
-	# --- Python 2.7 ---
-	if ! command -v python2.7 &>/dev/null; then
-		error "Python2.7 is not installed on this system."
+	# --- Python 3 ---
+	if ! command -v python3 &>/dev/null; then
+		error "Python3 is not installed on this system."
 		exit 1
 	fi
-	info "Python2.7: $(python2.7 --version 2>&1)"
+	info "Python3: $(python3 --version 2>&1)"
 
 	# --- Python 3 ---
 	if ! command -v python3 &>/dev/null; then
@@ -146,7 +145,7 @@ run_show_mode() {
 		echo ""
 
 		# Generate the raw GPT info dump
-		python2.7 "${TOOLS_FOLDER}/mtk_gpt.py" --show "${bin_file}" > "${output_file}"
+		python3 "${TOOLS_FOLDER}/mtk_gpt.py" --show "${bin_file}" > "${output_file}"
 
 		if [ -f "${output_file}" ]; then
 			info "Done: ${filename}, info written to: ${output_file}"
@@ -209,10 +208,10 @@ run_generate_mode() {
 		echo ""
 
 		if [ "${SDMMC}" = "1" ]; then
-			python2.7 "${TOOLS_FOLDER}/mtk_gpt.py" --i "${json_file}" --o "${output_file_sdmmc}" --sdmmc
+			python3 "${TOOLS_FOLDER}/mtk_gpt.py" --i "${json_file}" --o "${output_file_sdmmc}" --sdmmc
 			built_out_file_raw="${output_file_sdmmc}"
 		else
-			python2.7 "${TOOLS_FOLDER}/mtk_gpt.py" --i "${json_file}" --o "${output_file}"
+			python3 "${TOOLS_FOLDER}/mtk_gpt.py" --i "${json_file}" --o "${output_file}"
 			built_out_file_raw="${output_file}"
 		fi
 

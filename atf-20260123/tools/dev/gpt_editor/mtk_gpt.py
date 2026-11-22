@@ -110,10 +110,7 @@ def read_gpt(path):
 
 
 def to_mtk_partition_name(name):
-    new_name = ""
-    for c in name:
-        new_name = new_name + c + str(unichr(0x00))
-    return new_name
+    return name
 
 
 # MTK partition table contain MBR in offset 0
@@ -143,7 +140,7 @@ def create_gpt(in_path, out_path, sdmmc=False):
         )
         return
     try:
-        comment_regex = "[\ \t]*#.+"
+        comment_regex = r"[\t ]*#.+"
         data = f_in.read()
         data = re.sub(comment_regex, "", data)
         customdecoder = JSONDecoder(object_pairs_hook=OrderedDict)
