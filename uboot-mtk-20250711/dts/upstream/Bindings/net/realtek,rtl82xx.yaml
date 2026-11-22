@@ -21,6 +21,7 @@ properties:
       - ethernet-phy-id001c.c816
       - ethernet-phy-id001c.c838
       - ethernet-phy-id001c.c840
+      - ethernet-phy-id001c.c841
       - ethernet-phy-id001c.c848
       - ethernet-phy-id001c.c849
       - ethernet-phy-id001c.c84a

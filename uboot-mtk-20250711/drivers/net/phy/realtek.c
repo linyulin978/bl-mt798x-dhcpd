@@ -504,3 +504,14 @@ U_BOOT_PHY_DRIVER(rtl8221b) = {
 	.startup = &rtl8221b_startup,
 	.shutdown = &genphy_shutdown,
 };
+
+/* Support for RTL8221B ES PHY */
+U_BOOT_PHY_DRIVER(rtl8221b_es) = {
+	.name = "RealTek RTL8221B_ES 10/100/1000/2500Mbps Ethernet",
+	.uid = 0x1cc841,
+	.mask = 0xffffff,
+	.features = PHY_GBIT_FEATURES,
+	.config = &rtl8221b_config,
+	.startup = &rtl8221b_startup,
+	.shutdown = &genphy_shutdown,
+};
