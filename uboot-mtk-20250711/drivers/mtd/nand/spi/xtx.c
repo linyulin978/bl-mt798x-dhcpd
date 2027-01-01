@@ -116,6 +116,42 @@ static const struct mtd_ooblayout_ops xt26g02b_ooblayout = {
 	.rfree = xt26g02b_ooblayout_free,
 };
 
+static int xt26g02c_ooblayout_ecc(struct mtd_info *mtd, int section,
+				 struct mtd_oob_region *region)
+{
+	if (section)
+		return -ERANGE;
+
+	region->offset = 64;
+	region->length = 52;
+
+	return 0;
+}
+
+static int xt26g02c_ooblayout_free(struct mtd_info *mtd, int section,
+				  struct mtd_oob_region *region)
+{
+	switch (section) {
+	case 0:
+		region->offset = 1;
+		region->length = 63;
+		return 0;
+
+	case 1:
+		region->offset = 116;
+		region->length = 12;
+		return 0;
+
+	default:
+		return -ERANGE;
+	}
+}
+
+static const struct mtd_ooblayout_ops xt26g02c_ooblayout = {
+	.ecc = xt26g02c_ooblayout_ecc,
+	.rfree = xt26g02c_ooblayout_free,
+};
+
 static int xt26g01c_ooblayout_ecc(struct mtd_info *mtd, int section,
 				  struct mtd_oob_region *region)
 {
@@ -308,13 +344,13 @@ static const struct spinand_info xtx_spinand_table[] = {
 				     xt26g01c_ecc_get_status)),
 	SPINAND_INFO("XT26G02C",
 		     SPINAND_ID(SPINAND_READID_METHOD_OPCODE_ADDR, 0x12),
-		     NAND_MEMORG(1, 2048, 64, 64, 2048, 40, 1, 1, 1),
+		     NAND_MEMORG(1, 2048, 128, 64, 2048, 40, 1, 1, 1),
 		     NAND_ECCREQ(8, 512),
 		     SPINAND_INFO_OP_VARIANTS(&read_cache_variants,
 					      &write_cache_variants,
 					      &update_cache_variants),
 		     SPINAND_HAS_QE_BIT,
-		     SPINAND_ECCINFO(&xt26g0xa_ooblayout,
+		     SPINAND_ECCINFO(&xt26g02c_ooblayout,
 				     xt26g01c_ecc_get_status)),
 	SPINAND_INFO("XT26G04C",
 		     SPINAND_ID(SPINAND_READID_METHOD_OPCODE_ADDR, 0x13),
