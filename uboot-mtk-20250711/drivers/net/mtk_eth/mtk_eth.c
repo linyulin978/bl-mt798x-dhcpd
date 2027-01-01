@@ -29,6 +29,8 @@
 
 #include "mtk_eth.h"
 
+/* currently no SoC has more than 3 macs */
+#define MTK_MAX_SGMII_DEVS	3
 #define NUM_TX_DESC		32
 #define NUM_RX_DESC		32
 #define TX_TOTAL_BUF_SIZE	(NUM_TX_DESC * PKTSIZE_ALIGN)
@@ -78,7 +80,7 @@ struct mtk_eth_priv {
 
 	void __iomem *fe_base;
 	void __iomem *gmac_base;
-	void __iomem *sgmii_base;
+	void __iomem *sgmii_base[MTK_MAX_SGMII_DEVS];
 
 	struct regmap *ethsys_regmap;
 
@@ -97,7 +99,7 @@ struct mtk_eth_priv {
 	int speed;
 	int duplex;
 	int mdc;
-	bool pn_swap;
+	bool pn_swap[MTK_MAX_SGMII_DEVS];
 
 	struct phy_device *phydev;
 	ofnode phy_node;
@@ -583,52 +585,58 @@ static int mtk_phy_probe(struct udevice *dev)
 	return 0;
 }
 
-static void mtk_sgmii_an_init(struct mtk_eth_priv *priv)
+static void mtk_sgmii_an_init(struct mtk_eth_priv *priv, int idx)
 {
-	/* Set SGMII GEN1 speed(1G) */
-	clrbits_le32(priv->sgmii_base + priv->soc->ana_rgc3, SGMSYS_SPEED_MASK);
+    void __iomem *base = priv->sgmii_base[idx];
 
-	/* Enable SGMII AN */
-	setbits_le32(priv->sgmii_base + SGMSYS_PCS_CONTROL_1,
-		     SGMII_AN_ENABLE);
+    /* Set SGMII GEN1 speed(1G) */
+    clrbits_le32(base + priv->soc->ana_rgc3,
+                 SGMSYS_SPEED_MASK);
 
-	/* SGMII AN mode setting */
-	writel(SGMII_AN_MODE, priv->sgmii_base + SGMSYS_SGMII_MODE);
+    /* Enable SGMII AN */
+    setbits_le32(base + SGMSYS_PCS_CONTROL_1,
+                 SGMII_AN_ENABLE);
 
-	/* SGMII PN SWAP setting */
-	if (priv->pn_swap) {
-		setbits_le32(priv->sgmii_base + SGMSYS_QPHY_WRAP_CTRL,
-			     SGMII_PN_SWAP_TX_RX);
-	}
+    /* SGMII AN mode setting */
+    writel(SGMII_AN_MODE, base + SGMSYS_SGMII_MODE);
 
-	/* Release PHYA power down state */
-	clrsetbits_le32(priv->sgmii_base + SGMSYS_QPHY_PWR_STATE_CTRL,
-			SGMII_PHYA_PWD, 0);
+    /* SGMII PN SWAP setting */
+    if (priv->pn_swap[idx]) {
+        setbits_le32(base + SGMSYS_QPHY_WRAP_CTRL,
+                     SGMII_PN_SWAP_TX_RX);
+    }
+
+    /* Release PHYA power down state */
+    clrsetbits_le32(base + SGMSYS_QPHY_PWR_STATE_CTRL,
+                    SGMII_PHYA_PWD, 0);
 }
 
-static void mtk_sgmii_force_init(struct mtk_eth_priv *priv)
+static void mtk_sgmii_force_init(struct mtk_eth_priv *priv, int idx)
 {
-	/* Set SGMII GEN2 speed(2.5G) */
-	clrsetbits_le32(priv->sgmii_base + priv->soc->ana_rgc3,
-			SGMSYS_SPEED_MASK,
-			FIELD_PREP(SGMSYS_SPEED_MASK, SGMSYS_SPEED_2500));
+    void __iomem *base = priv->sgmii_base[idx];
 
-	/* Disable SGMII AN */
-	clrsetbits_le32(priv->sgmii_base + SGMSYS_PCS_CONTROL_1,
-			SGMII_AN_ENABLE, 0);
+    /* Set SGMII GEN2 speed(2.5G) */
+    clrsetbits_le32(base + priv->soc->ana_rgc3,
+                    SGMSYS_SPEED_MASK,
+                    FIELD_PREP(SGMSYS_SPEED_MASK,
+                               SGMSYS_SPEED_2500));
 
-	/* SGMII force mode setting */
-	writel(SGMII_FORCE_MODE, priv->sgmii_base + SGMSYS_SGMII_MODE);
+    /* Disable SGMII AN */
+    clrsetbits_le32(base + SGMSYS_PCS_CONTROL_1,
+                    SGMII_AN_ENABLE, 0);
 
-	/* SGMII PN SWAP setting */
-	if (priv->pn_swap) {
-		setbits_le32(priv->sgmii_base + SGMSYS_QPHY_WRAP_CTRL,
-			     SGMII_PN_SWAP_TX_RX);
-	}
+    /* SGMII force mode setting */
+    writel(SGMII_FORCE_MODE, base + SGMSYS_SGMII_MODE);
 
-	/* Release PHYA power down state */
-	clrsetbits_le32(priv->sgmii_base + SGMSYS_QPHY_PWR_STATE_CTRL,
-			SGMII_PHYA_PWD, 0);
+    /* SGMII PN SWAP setting */
+    if (priv->pn_swap[idx]) {
+        setbits_le32(base + SGMSYS_QPHY_WRAP_CTRL,
+                     SGMII_PN_SWAP_TX_RX);
+    }
+
+    /* Release PHYA power down state */
+    clrsetbits_le32(base + SGMSYS_QPHY_PWR_STATE_CTRL,
+                    SGMII_PHYA_PWD, 0);
 }
 
 static void mtk_xfi_pll_enable(struct mtk_eth_priv *priv)
@@ -842,10 +850,22 @@ static int mtk_mac_init(struct mtk_eth_priv *priv)
 		mtk_ethsys_rmw(priv, ETHSYS_SYSCFG1_REG, sgmii_sel_mask,
 			       SYSCFG1_SGMII_SEL(priv->gmac_id));
 
+		if (priv->gmac_id >= MTK_MAX_SGMII_DEVS) {
+			printf("Error: invalid SGMII index %d\n",
+				priv->gmac_id);
+			return -EINVAL;
+		}
+
+		if (!priv->sgmii_base[priv->gmac_id]) {
+			printf("Error: SGMII%d is not initialized\n",
+				priv->gmac_id);
+			return -ENODEV;
+		}
+
 		if (priv->phy_interface == PHY_INTERFACE_MODE_SGMII)
-			mtk_sgmii_an_init(priv);
+			mtk_sgmii_an_init(priv, priv->gmac_id);
 		else
-			mtk_sgmii_force_init(priv);
+			mtk_sgmii_force_init(priv, priv->gmac_id);
 
 		ge_mode = GE_MODE_RGMII;
 		break;
@@ -1374,27 +1394,38 @@ static int mtk_eth_of_to_plat(struct udevice *dev)
 	if ((priv->phy_interface == PHY_INTERFACE_MODE_SGMII ||
 	     priv->phy_interface == PHY_INTERFACE_MODE_2500BASEX) &&
 	    IS_ENABLED(CONFIG_MTK_ETH_SGMII)) {
-		/* get corresponding sgmii phandle */
-		ret = dev_read_phandle_with_args(dev, "mediatek,sgmiisys",
-						 NULL, 0, 0, &args);
-		if (ret)
-			return ret;
+		int i;
 
-		regmap = syscon_node_to_regmap(args.node);
+		for (i = 0; i < MTK_MAX_SGMII_DEVS; i++) {
+			/* Get corresponding SGMII phandle */
+			ret = dev_read_phandle_with_args(dev, "mediatek,sgmiisys",
+											NULL, 0, i, &args);
+			if (ret) {
+				if (i == 0)
+					return ret;
 
-		if (IS_ERR(regmap))
-			return PTR_ERR(regmap);
+				break;
+			}
 
-		priv->sgmii_base = regmap_get_range(regmap, 0);
+			regmap = syscon_node_to_regmap(args.node);
+			if (IS_ERR(regmap))
+				return PTR_ERR(regmap);
 
-		if (!priv->sgmii_base) {
-			dev_err(dev, "Unable to find sgmii\n");
-			return -ENODEV;
-		}
+			priv->sgmii_base[i] = regmap_get_range(regmap, 0);
 
-		/* Upstream linux use mediatek,pnswap instead of pn_swap */
-		priv->pn_swap = ofnode_read_bool(args.node, "pn_swap") ||
+			if (!priv->sgmii_base[i]) {
+				dev_err(dev, "Unable to find sgmii%d\n", i);
+				return -ENODEV;
+			}
+
+			/* Read PN swap configuration */
+			priv->pn_swap[i] =
+				ofnode_read_bool(args.node, "pn_swap") ||
 				ofnode_read_bool(args.node, "mediatek,pnswap");
+
+			dev_dbg(dev, "SGMII%d base: %p, pn_swap: %d\n",
+					i, priv->sgmii_base[i], priv->pn_swap[i]);
+		}
 	} else if ((priv->phy_interface == PHY_INTERFACE_MODE_USXGMII ||
 		    priv->phy_interface == PHY_INTERFACE_MODE_10GBASER) &&
 		   IS_ENABLED(CONFIG_MTK_ETH_XGMII)) {

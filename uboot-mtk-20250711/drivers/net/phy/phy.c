@@ -567,6 +567,9 @@ struct phy_device *phy_device_create(struct mii_dev *bus, int addr,
 		return NULL;
 	}
 
+	printf("PHY: %s, PHY ID: 0x%08x, addr: %d\n",
+       dev->drv->name, dev->phy_id, dev->addr);
+
 	if (addr >= 0 && addr < PHY_MAX_ADDR && phy_id != PHY_FIXED_ID &&
 	    phy_id != PHY_NCSI_ID)
 		bus->phymap[addr] = dev;
@@ -962,10 +965,20 @@ struct phy_device *phy_connect(struct mii_dev *bus, int addr,
  */
 int phy_startup(struct phy_device *phydev)
 {
-	if (phydev->drv->startup)
-		return phydev->drv->startup(phydev);
+    int ret;
 
-	return 0;
+    if (phydev->drv->startup) {
+        ret = phydev->drv->startup(phydev);
+        if (ret)
+            return ret;
+    }
+
+    printf("PHY Speed: %d Mbps, Duplex: %s, Link: %s\n",
+           phydev->speed,
+           phydev->duplex == DUPLEX_FULL ? "Full" : "Half",
+           phydev->link ? "Up" : "Down");
+
+    return 0;
 }
 
 __weak int board_phy_config(struct phy_device *phydev)
