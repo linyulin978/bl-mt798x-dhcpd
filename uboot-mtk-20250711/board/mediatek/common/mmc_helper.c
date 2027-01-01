@@ -802,7 +802,7 @@ static int mmc_set_fdtargs_basic(struct mmc *mmc)
 		if (ret)
 			return ret;
 
-		if (IS_ENABLED(CONFIG_SYS_REDUNDAND_ENVIRONMENT)) {
+		if (IS_ENABLED(CONFIG_ENV_REDUNDANT)) {
 			/* redundant environment offset */
 			env_off = (dpart.size - 2 * len) * dpart.blksz;
 

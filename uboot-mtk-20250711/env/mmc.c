@@ -502,6 +502,15 @@ static int env_mmc_load_redundant(void)
 
 	ret = env_import_redund((char *)tmp_env1, read1_fail, (char *)tmp_env2,
 				read2_fail, H_EXTERNAL);
+#if defined(CONFIG_CMD_SAVEENV) && !defined(CONFIG_XPL_BUILD)
+	if (IS_ENABLED(CONFIG_ENV_MMC_SAVE_DEFAULTS) &&
+	    ret == -ENOMSG && !read1_fail && !read2_fail) {
+		puts("Both MMC environment copies have bad CRC; saving defaults\n");
+		ret = env_mmc_save();
+		if (!ret)
+			gd->env_valid = ENV_VALID;
+	}
+#endif
 	printf("Reading from %sMMC(%d)... ", gd->env_valid == ENV_REDUND ? "redundant " : "", dev);
 
 fini:
